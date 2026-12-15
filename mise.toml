@@ -1,0 +1,5 @@
+[tools]
+node = "lts"
+
+[tasks.default]
+run = "node extract_codes.js"
