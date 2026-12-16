@@ -29,8 +29,9 @@ function clearProgress() {
 function extractCodes(text) {
   const codes = [];
 
-  // bot codes: botname_textcode
-  codes.push(...(text.match(/[A-Za-z0-9]+bot_[A-Z0-9_-]+/g) || []));
+  // bot codes: botname_textcode. Suffixes can be mixed case
+  // (showfilesbot_1D_x1z7..., QingYou1bot_XXXX-XXXX-XXXX_1v0p0d).
+  codes.push(...(text.match(/[A-Za-z0-9]+bot_[A-Za-z0-9_-]+/g) || []));
 
   // JS_ codes: JS_ followed by 16 alphanumeric chars
   codes.push(...(text.match(/\bJS_[A-Z0-9]{16}\b/g) || []));
@@ -153,6 +154,25 @@ for (let i = 0; i < total; i++) {
 }
 
 clearProgress();
+
+// ---------------------------------------------------------------------------
+// Drop truncated bot codes left in the CSV by an older uppercase-only regex.
+// A stored code X is truncated when another code starts with X and the next
+// char is lowercase. The full code inherits the earlier date.
+// ---------------------------------------------------------------------------
+let pruned = 0;
+const botCodes = [...codesMap.keys()].filter(c => c.includes('bot_'));
+for (const short of botCodes) {
+  const full = botCodes.find(c => c.length > short.length &&
+    c.startsWith(short) && /[a-z]/.test(c[short.length]));
+  if (!full) continue;
+  const shortDate = codesMap.get(short);
+  const fullDate = codesMap.get(full);
+  if (shortDate && (!fullDate || shortDate < fullDate)) codesMap.set(full, shortDate);
+  codesMap.delete(short);
+  pruned++;
+}
+if (pruned) console.error(`Removed ${pruned} truncated codes`);
 
 // ---------------------------------------------------------------------------
 // Write output (full rewrite of the deduplicated, sorted set)
