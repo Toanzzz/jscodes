@@ -174,6 +174,12 @@ for (const short of botCodes) {
 }
 if (pruned) console.error(`Removed ${pruned} truncated codes`);
 
+function classify(code) {
+  if (/bot_/.test(code)) return 'bot';
+  if (/^JS_[A-Z0-9]{16}$/.test(code)) return 'js';
+  return 'emoji';
+}
+
 // ---------------------------------------------------------------------------
 // Write output (full rewrite of the deduplicated, sorted set)
 // ---------------------------------------------------------------------------
@@ -186,13 +192,29 @@ const csv = 'date,code\n' + codesArray.map(([code, date]) => `${date},${code}`).
 fs.writeFileSync(outputFile, csv);
 
 // ---------------------------------------------------------------------------
+// Write codes.txt files: codes only, one per line (same sorted order).
+// A combined file plus one per category, next to the CSV output.
+// ---------------------------------------------------------------------------
+const path = require('path');
+const outDir = path.dirname(outputFile);
+const codesTxtPath = (suffix) =>
+  path.join(outDir, suffix ? `codes.${suffix}.txt` : 'codes.txt');
+
+const allCodes = codesArray.map(([code]) => code);
+const byKind = { bot: [], js: [], emoji: [] };
+for (const code of allCodes) byKind[classify(code)].push(code);
+
+const writeLines = (file, arr) =>
+  fs.writeFileSync(file, arr.length ? arr.join('\n') + '\n' : '');
+
+writeLines(codesTxtPath(), allCodes);
+writeLines(codesTxtPath('bot'), byKind.bot);
+writeLines(codesTxtPath('js'), byKind.js);
+writeLines(codesTxtPath('emoji'), byKind.emoji);
+
+// ---------------------------------------------------------------------------
 // Analytics
 // ---------------------------------------------------------------------------
-function classify(code) {
-  if (/bot_/.test(code)) return 'bot';
-  if (/^JS_[A-Z0-9]{16}$/.test(code)) return 'js';
-  return 'emoji';
-}
 
 // Bot name from a bot code: everything before the first "_"
 function botName(code) {
@@ -303,3 +325,4 @@ if (topReused.length) {
 
 console.log(line('└', '┴', '┘'));
 console.log(`\nWrote ${codesMap.size} unique codes to ${outputFile}`);
+console.log(`Wrote code lists to ${outDir}/codes.txt (+ .bot/.js/.emoji)`);
